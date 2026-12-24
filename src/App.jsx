@@ -1,0 +1,442 @@
+import React, { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ArrowRight, Heart, Menu, Minus, Plus, Search, ShoppingBag, X } from "lucide-react";
+import { byPiece, carats, formatPrice, kinds, metals, products, ROOMS, stones } from "./data";
+import { journey, measure, readScroll } from "./scene/journey";
+
+gsap.registerPlugin(ScrollTrigger);
+const World = lazy(() => import("./scene/World"));
+const TryOn = lazy(() => import("./scene/TryOn"));
+const Viewer = lazy(() => import("./scene/Viewer"));
+
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const goTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
+const picture = (p, view = "front") => `/products/${p.piece}-${view}.webp`;
+const roomStyle = (room) => ({ "--room": ROOMS[room][0], "--room-edge": ROOMS[room][1], "--ink": ROOMS[room][2], "--glow": ROOMS[room][3] });
+
+/* Ribbons of light: wide faint strokes under a fine bright one */
+/* If WebGL is missing the page still sells jewellery: show stills instead. */
+class Fallback extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+function Dialog({ open, onClose, className, label, children }) {
+  const ref = useRef();
+  useEffect(() => {
+    if (open && !ref.current.open) ref.current.showModal();
+    if (!open && ref.current.open) ref.current.close();
+  }, [open]);
+  return (
+    <dialog ref={ref} className={className} aria-label={label} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+      {open && children}
+    </dialog>
+  );
+}
+
+function Chapter({ id, length, side = "left", children }) {
+  return (
+    <section id={id} className="chapter" style={{ "--length": length }}>
+      <div className={`chapter-pin ${side}`}>{children}</div>
+    </section>
+  );
+}
+
+function PieceChapter({ id, piece, side, length, title, onAdd, onView, children }) {
+  const p = byPiece(piece);
+  return (
+    <Chapter id={id} side={side} length={length}>
+      <div className="copy">
+        <h2 data-rise>{title}</h2>
+        <p data-rise>{children}</p>
+        <p className="price-line" data-rise>{p.name}<span>{formatPrice(p.price)}</span></p>
+        <div className="actions" data-rise>
+          <button className="btn solid" onClick={() => onAdd(p)}>Add to bag</button>
+          <button className="btn text" onClick={() => onView(p)}>View details</button>
+        </div>
+      </div>
+    </Chapter>
+  );
+}
+
+function Worn({ onAdd }) {
+  const ref = useRef();
+  const [metal, setMetal] = useState("White"), [carat, setCarat] = useState("1.5 ct");
+  const [near, setNear] = useState(false), [live, setLive] = useState(false);
+  useEffect(() => {
+    const load = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "120% 0px" });
+    const run = new IntersectionObserver(([e]) => setLive(e.isIntersecting));
+    load.observe(ref.current); run.observe(ref.current);
+    return () => { load.disconnect(); run.disconnect(); };
+  }, []);
+  const p = byPiece("layers"), price = p.price + carats[carat].price - carats["1.5 ct"].price;
+  const gold = metal === "Rose" ? "Rose and White" : `${metal} and Rose`;
+  const addThis = () => onAdd({ ...p, id: `${p.id}-${metal}-${carat}`, metal: `18K ${gold} Gold`, stone: `${carat} Diamond`, price, custom: true });
+  return (
+    <section id="worn" className="worn" ref={ref} style={roomStyle("gold")}>
+      <div className="worn-pin">
+        <div className="worn-stage" aria-hidden="true">
+          <Fallback fallback={<img src="/images/hand.webp" alt="" />}>
+            <Suspense fallback={null}>{near && <TryOn section={ref} live={live} metal={metal} carat={carat} />}</Suspense>
+          </Fallback>
+        </div>
+        <div className="copy">
+          <h2 data-rise>See it on the hand.</h2>
+          <p data-rise>Keep scrolling. Three rows of diamonds slide past the nail, over the knuckle and home.</p>
+          <div data-rise>
+            <Choice legend="Diamond" name="worn-carat" value={carat} onChange={setCarat} options={Object.keys(carats).map((c) => [c, c])} />
+            <Choice legend="Gold" name="worn-metal" value={metal} onChange={setMetal} swatch={metals} options={["Yellow", "Rose", "White"].map((m) => [m, m])} />
+          </div>
+          <p className="price-line" data-rise>{p.name}<span>{formatPrice(price)}</span></p>
+          <div className="actions" data-rise><button className="btn solid" onClick={addThis}>Add this ring to bag</button></div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* Real footage of a ring being worn. Loads when near, plays only in view. */
+function Film() {
+  const ref = useRef();
+  useEffect(() => {
+    if (calm()) return;
+    const el = ref.current;
+    const watch = new IntersectionObserver(([e]) => { if (e.isIntersecting) el.play().catch(() => {}); else el.pause(); }, { rootMargin: "25% 0px" });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <section id="film" className="film">
+      <video ref={ref} src="/video/hand-film.mp4" poster="/video/hand-film.webp" muted loop playsInline preload="none"
+        aria-label="A woman’s hand wearing a white gold solitaire, swaying gently as she walks" />
+      <h2>Not made for a moment. Made to mean something.</h2>
+    </section>
+  );
+}
+
+function Choice({ legend, name, options, value, onChange, swatch }) {
+  return (
+    <fieldset className="choice">
+      <legend>{legend}</legend>
+      <div>
+        {options.map(([key, label]) => (
+          <label key={key} className={value === key ? "on" : ""}>
+            <input type="radio" name={name} checked={value === key} onChange={() => onChange(key)} />
+            {swatch && <i style={{ background: swatch[key] }} />}
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function ProductCard({ p, wished, onAdd, onView, onWish }) {
+  return (
+    <article className={p.feature ? "card feature" : "card"} style={roomStyle(p.room)}>
+      <button className="card-stage" onClick={() => onView(p)} aria-label={`View ${p.name} in 3D`}>
+        <img src={picture(p)} alt="" loading="lazy" width="800" height="800" />
+        <img src={picture(p, "turn")} alt="" loading="lazy" width="800" height="800" className="turn" />
+      </button>
+      <button className="wish" onClick={() => onWish(p.id)} aria-pressed={wished} aria-label={`Save ${p.name}`}>
+        <Heart size={20} fill={wished ? "currentColor" : "none"} strokeWidth={1.5} />
+      </button>
+      <div className="card-info">
+        <h3>{p.name}</h3>
+        <b>{formatPrice(p.price)}</b>
+        <p>{p.metal}{p.stone !== "No stone" && `, ${p.stone.toLowerCase()}`}</p>
+        <button className="btn text" onClick={() => onAdd(p)}>Add to bag</button>
+      </div>
+    </article>
+  );
+}
+
+const readBag = () => {
+  // Saved bags can outlive a piece or its colours, so take those from the catalogue.
+  try { return (JSON.parse(localStorage.getItem("aurelle-bag")) || []).filter((x) => byPiece(x.piece)).map((x) => ({ ...x, room: byPiece(x.piece).room })); } catch { return []; }
+};
+
+export default function App() {
+  const [config, setConfig] = useState({ piece: "solitaire", metal: "Yellow", stone: "Diamond" });
+  const [kind, setKind] = useState("All"), [search, setSearch] = useState("");
+  const [bag, setBag] = useState(readBag), [wishes, setWishes] = useState([]);
+  const [bagOpen, setBagOpen] = useState(false), [menuOpen, setMenuOpen] = useState(false), [viewing, setViewing] = useState(null);
+  const [email, setEmail] = useState(""), [subscribed, setSubscribed] = useState(false), [toast, setToast] = useState("");
+  const root = useRef(), toastTimer = useRef();
+  const count = bag.reduce((s, x) => s + x.qty, 0), total = bag.reduce((s, x) => s + x.price * x.qty, 0);
+  const set = (key) => (value) => setConfig((c) => ({ ...c, [key]: value }));
+
+  useEffect(() => { try { localStorage.setItem("aurelle-bag", JSON.stringify(bag)); } catch { /* private mode */ } }, [bag]);
+
+  useEffect(() => {
+    journey.room = root.current;
+    const move = (e) => {
+      if (e.pointerType === "touch") return;
+      journey.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      journey.pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+    measure();
+    journey.t = journey.target;
+    const watch = new ResizeObserver(measure);
+    watch.observe(document.body);
+    window.addEventListener("scroll", readScroll, { passive: true });
+    window.addEventListener("resize", measure);
+    window.addEventListener("pointermove", move);
+
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({ trigger: "#shop", start: "top 60px", end: "bottom 60px", toggleClass: { targets: ".site-header", className: "on-paper" } });
+      ScrollTrigger.create({ trigger: "#film", start: "top 60px", end: "bottom 60px", toggleClass: { targets: ".site-header", className: "on-paper" } });
+      ScrollTrigger.create({ trigger: "#house", start: "top 60px", end: 1e7, toggleClass: { targets: ".site-header", className: "on-dark" } });
+      ScrollTrigger.create({ trigger: "#top", start: "bottom 70%", end: 1e7, toggleClass: { targets: ".site-header", className: "show-mark" } });
+      if (calm()) return;
+      gsap.utils.toArray(".chapter, .worn").forEach((el, i) => {
+        const lines = el.querySelectorAll("[data-rise]");
+        if (!i || !lines.length) return;
+        gsap.from(lines, { y: 60, autoAlpha: 0, duration: 1, stagger: 0.09, ease: "power3.out",
+          scrollTrigger: { trigger: el, start: "top 45%", toggleActions: "play none none reverse" } });
+      });
+      gsap.from("#top [data-rise]", { y: 40, autoAlpha: 0, duration: 1.2, stagger: 0.1, delay: 0.5, ease: "power3.out" });
+      gsap.fromTo("#top .chapter-pin", { autoAlpha: 1 }, { autoAlpha: 0, ease: "none", scrollTrigger: { trigger: "#top", start: "20% top", end: "bottom 105%", scrub: true } });
+      gsap.utils.toArray(".card:not(.feature)").forEach((el, i) =>
+        gsap.from(el, { y: 90, rotationX: -14, transformPerspective: 1100, transformOrigin: "50% 100%", ease: "none",
+          scrollTrigger: { trigger: el, start: "top 105%", end: `top ${72 - (i % 3) * 8}%`, scrub: 0.6 } }));
+    }, root);
+    return () => {
+      ctx.revert(); watch.disconnect();
+      window.removeEventListener("scroll", readScroll);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("pointermove", move);
+    };
+  }, []);
+
+  const say = (text) => {
+    setToast(text);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(""), 3200);
+  };
+  const add = (p) => {
+    setBag((b) => (b.some((x) => x.id === p.id) ? b.map((x) => (x.id === p.id ? { ...x, qty: x.qty + 1 } : x)) : [...b, { ...p, qty: 1 }]));
+    setViewing(null);
+    setBagOpen(true);
+  };
+  const changeQty = (id, by) => setBag((b) => b.map((x) => (x.id === id ? { ...x, qty: x.qty + by } : x)).filter((x) => x.qty > 0));
+  const wish = (id) => setWishes((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]));
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => (kind === "All" || p.kind === kind) && `${p.name} ${p.kind} ${p.metal} ${p.stone}`.toLowerCase().includes(q));
+  }, [kind, search]);
+  useEffect(() => { ScrollTrigger.refresh(); }, [shown.length]);
+  const travel = (id) => { setMenuOpen(false); goTo(id); };
+
+  const made = byPiece(config.piece);
+  const addDesign = (p) => add({
+    ...p, id: `${p.id}-${config.metal}-${config.stone}`, metal: `18K ${config.metal} Gold`, stone: config.stone, custom: true,
+  });
+
+  const grab = useRef(null);
+  const drag = {
+    onPointerDown: (e) => { grab.current = [e.clientX, e.clientY]; journey.dragging = true; e.currentTarget.setPointerCapture(e.pointerId); },
+    onPointerMove: (e) => {
+      if (!grab.current) return;
+      journey.drag.x += (e.clientX - grab.current[0]) * 0.008;
+      journey.drag.y = Math.max(-0.9, Math.min(0.9, journey.drag.y + (e.clientY - grab.current[1]) * 0.005));
+      grab.current = [e.clientX, e.clientY];
+    },
+    onPointerUp: () => { grab.current = null; journey.dragging = false; },
+    onPointerCancel: () => { grab.current = null; journey.dragging = false; },
+  };
+  const nav = [["making", "Craft"], ["pendant", "Pieces"], ["atelier", "Atelier"], ["shop", "Shop"], ["worn", "Try on"]];
+
+  return (
+    <div className="site" ref={root}>
+      <a className="skip" href="#shop">Skip to the shop</a>
+      <div className="room" aria-hidden="true"><img className="silk" src="/images/silk.webp" alt="" ref={(el) => { journey.silk = el; }} /></div>
+      <div className="words" aria-hidden="true">
+        {[[0, "Aurelle"], [3, "Lumière"], [4, "Étoile"], [5, "Petale"]].map(([c, w]) => (
+          <span key={c} ref={(el) => { journey.words[c] = el; }} style={c ? { opacity: 0 } : undefined}>{w}</span>
+        ))}
+      </div>
+      <div className="floor" aria-hidden="true" ref={(el) => { journey.floor = el; }} />
+      <Fallback fallback={<img className="world-still" src="/products/solitaire-front.webp" alt="" />}>
+        <Suspense fallback={null}><World config={config} /></Suspense>
+      </Fallback>
+
+      <header className="site-header">
+        <button className="icon menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={22} strokeWidth={1.5} /></button>
+        <nav aria-label="Main">{nav.map(([id, label]) => <button key={id} onClick={() => travel(id)}>{label}</button>)}</nav>
+        <button className="mark" onClick={() => travel("top")} aria-label="Aurelle, back to the start">Aurelle</button>
+        <button className="bag-button" onClick={() => setBagOpen(true)} aria-label={`Open bag, ${count} item${count === 1 ? "" : "s"}`}>
+          <ShoppingBag size={20} strokeWidth={1.5} />{count > 0 && <span>{count}</span>}
+        </button>
+      </header>
+
+      <main>
+        <Chapter id="top" length={200} side="opening">
+          <h1 className="sr-only">Aurelle fine jewellery</h1>
+          <p className="opening-line" data-rise>Fine jewellery in gold and diamond.</p>
+          <div className="actions" data-rise>
+            <button className="btn solid" onClick={() => travel("shop")}>Shop the collection</button>
+            <button className="btn text" onClick={() => travel("stone")}>Look closer</button>
+          </div>
+        </Chapter>
+
+        <Chapter id="stone" length={260}>
+          <div className="copy">
+            <h2 data-rise>Light goes in and takes its time leaving.</h2>
+            <p data-rise>This round brilliant has 57 facets. Each is angled to bounce light back up through the top of the stone, rather than let it slip out underneath.</p>
+          </div>
+        </Chapter>
+
+        <Chapter id="making" length={360} side="making">
+          <div className="copy"><h2 data-rise>One ring, taken apart.</h2></div>
+          {[
+            ["stone", "Centre stone", "A round brilliant cut"],
+            ["sides", "Side stones", "A smaller brilliant each side"],
+            ["claws", "Claws", "Four slim claws for each stone"],
+            ["pave", "Band diamonds", "Twenty-two small brilliants"],
+            ["band", "Band", "Polished 18K yellow gold"],
+          ].map(([key, name, text]) => (
+            <div key={key} className={`callout ${key}`} ref={(el) => { journey.labels[key] = el; }}>
+              <div><b>{name}</b><span>{text}</span></div>
+            </div>
+          ))}
+        </Chapter>
+
+        <PieceChapter id="pendant" piece="pendant" length={280} title="Link by link, to a single diamond." onAdd={add} onView={setViewing}>
+          A fine rose gold chain gathers to one pear-cut diamond, ringed by a halo of small brilliants.
+        </PieceChapter>
+        <PieceChapter id="earrings" piece="earrings" side="right" length={280} title="Made to move when you do." onAdd={add} onView={setViewing}>
+          The lower stone hangs free from the star, so every turn of the head sets it swinging. Scroll quickly and see.
+        </PieceChapter>
+        <PieceChapter id="bracelet" piece="bracelet" length={380} title="A line of diamonds with no end." onAdd={add} onView={setViewing}>
+          Matched brilliants in white gold, set edge to edge all the way around.
+        </PieceChapter>
+
+        <Chapter id="atelier" length={170} side="atelier">
+          <div className="turntable" {...drag} />
+          <div className="copy">
+            <h2 data-rise>Now make it yours.</h2>
+            <div data-rise>
+              <Choice legend="Piece" name="piece" value={config.piece} onChange={set("piece")} options={[["solitaire", "Ring"], ["pendant", "Pendant"], ["earrings", "Earrings"]]} />
+              <Choice legend="Gold" name="metal" value={config.metal} onChange={set("metal")} swatch={metals} options={["Yellow", "Rose", "White"].map((m) => [m, m])} />
+              <Choice legend="Stone" name="stone" value={config.stone} onChange={set("stone")} swatch={stones} options={Object.keys(stones).map((s) => [s, s])} />
+            </div>
+            <p className="price-line" data-rise>{made.name}<span>{formatPrice(made.price)}</span></p>
+            <div className="actions" data-rise>
+              <button className="btn solid" onClick={() => addDesign(made)}>Add this design to bag</button>
+              <span className="hint">Drag the piece to turn it</span>
+            </div>
+          </div>
+        </Chapter>
+
+        <section id="shop" className="shop">
+          <div className="shop-head">
+            <h2>The collection</h2>
+            <label className="search"><Search size={18} strokeWidth={1.5} /><span className="sr-only">Search jewellery</span>
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, metal or stone" />
+            </label>
+          </div>
+          <div className="filters" role="group" aria-label="Filter by type">
+            {kinds.map((k) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k}</button>)}
+          </div>
+          <div className="grid">
+            {shown.map((p) => <ProductCard key={p.id} p={p} wished={wishes.includes(p.id)} onAdd={add} onView={setViewing} onWish={wish} />)}
+          </div>
+          {!shown.length && (
+            <p className="empty">Nothing matches that. <button className="btn text" onClick={() => { setSearch(""); setKind("All"); }}>Show every piece</button></p>
+          )}
+        </section>
+
+        <Worn onAdd={add} />
+
+        <Film />
+
+        <section id="house" className="house">
+          <p className="house-line">We believe the most beautiful things gather meaning with time. A gift, a promise, a quiet reminder of who you are.</p>
+          <div>
+            <form onSubmit={(e) => { e.preventDefault(); setSubscribed(true); setEmail(""); }}>
+              {subscribed ? <p role="status">Thank you. You are on the list.</p> : (
+                <>
+                  <label htmlFor="email">Hear about new pieces first</label>
+                  <div className="email-row">
+                    <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" />
+                    <button className="icon" aria-label="Subscribe"><ArrowRight size={22} strokeWidth={1.5} /></button>
+                  </div>
+                </>
+              )}
+            </form>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div className="footer-mark" aria-hidden="true">Aurelle</div>
+        <div className="footer-row">
+          <span>© 2026 Aurelle. Concept store.</span>
+          <span>Complimentary shipping over ₹15,000</span>
+          <span>Film and hand: <a href="https://mixkit.co/free-stock-video/hands-of-a-bride-with-the-ring-and-her-bouquet-5223/" target="_blank" rel="noreferrer">Mixkit</a></span>
+          <a href="mailto:hello@aurelle.example">Contact</a>
+        </div>
+      </footer>
+
+      <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} className="menu" label="Menu">
+        <button className="icon close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X strokeWidth={1.5} /></button>
+        {nav.map(([id, label]) => <button key={id} onClick={() => travel(id)}>{label}</button>)}
+      </Dialog>
+
+      <Dialog open={bagOpen} onClose={() => setBagOpen(false)} className="bag" label="Your bag">
+        <div className="bag-head"><h2>Your bag</h2><button className="icon" onClick={() => setBagOpen(false)} aria-label="Close bag"><X strokeWidth={1.5} /></button></div>
+        {!bag.length ? (
+          <div className="bag-empty"><p>Your bag is empty.</p><button className="btn solid" onClick={() => { setBagOpen(false); travel("shop"); }}>Shop the collection</button></div>
+        ) : (
+          <>
+            <ul>
+              {bag.map((x) => (
+                <li key={x.id}>
+                  <div className="thumb" style={roomStyle(x.room)}><img src={picture(x)} alt="" /></div>
+                  <div>
+                    <b>{x.name}</b>
+                    <small>{x.metal}{x.stone !== "No stone" && `, ${x.stone.toLowerCase()}`}{x.custom && ". Your design"}</small>
+                    <div className="qty">
+                      <button className="icon" onClick={() => changeQty(x.id, -1)} aria-label={`Remove one ${x.name}`}><Minus size={16} /></button>
+                      <span>{x.qty}</span>
+                      <button className="icon" onClick={() => changeQty(x.id, 1)} aria-label={`Add one ${x.name}`}><Plus size={16} /></button>
+                    </div>
+                  </div>
+                  <span className="amount">{formatPrice(x.price * x.qty)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="bag-foot">
+              <p><span>Subtotal</span><b>{formatPrice(total)}</b></p>
+              <button className="btn solid" onClick={() => { setBagOpen(false); say("This is a concept store, so checkout isn’t connected yet."); }}>Check out</button>
+            </div>
+          </>
+        )}
+      </Dialog>
+
+      <Dialog open={!!viewing} onClose={() => setViewing(null)} className="viewer" label={viewing?.name}>
+        {viewing && (
+          <div className="viewer-inner" style={roomStyle(viewing.room)}>
+            <button className="icon close" onClick={() => setViewing(null)} aria-label="Close"><X strokeWidth={1.5} /></button>
+            <div className="viewer-stage">
+              <Fallback fallback={<img src={picture(viewing)} alt={viewing.name} />}>
+                <Suspense fallback={null}><Viewer product={viewing} /></Suspense>
+              </Fallback>
+            </div>
+            <div className="viewer-copy">
+              <h2>{viewing.name}</h2>
+              <p>{viewing.about}</p>
+              <dl><dt>Metal</dt><dd>{viewing.metal}</dd><dt>Stone</dt><dd>{viewing.stone}</dd></dl>
+              <p className="viewer-price">{formatPrice(viewing.price)}</p>
+              <button className="btn solid" onClick={() => add(viewing)}>Add to bag</button>
+            </div>
+          </div>
+        )}
+      </Dialog>
+      <div className="toast" role="status">{toast && <span>{toast}</span>}</div>
+    </div>
+  );
+}
