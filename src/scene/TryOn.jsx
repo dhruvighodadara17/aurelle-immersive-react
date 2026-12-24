@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clamp01, journey, ramp, track } from "./journey";
-import { along, buildFinger, FRONT, middleOf, PHOTO } from "./hand";
+import { along, buildFinger, middleOf, PHOTO } from "./hand";
 import { Layers } from "./pieces";
 import { Studio } from "./studio";
 
@@ -49,24 +49,14 @@ const photoShader = {
       gl_FragColor.rgb *= gl_FragColor.a;
     }`,
 };
-const frontShader = {
-  vertexShader, transparent: true, depthTest: false, depthWrite: false,
-  fragmentShader: /* glsl */ `${skin}
-    void main() {
-      vec4 t = texture2D(map, vUv);
-      gl_FragColor = vec4(t.rgb, t.a);
-      #include <colorspace_fragment>
-    }`,
-};
-
 /* p (section progress): height of the shot, in hundreds of photo pixels */
-const view = track([[0, 11.4], [0.3, 10.2], [0.5, 9], [0.74, 7.8], [0.86, 7.8], [1, 9.8]]);
+const view = track([[0, 15.4], [0.3, 14.8], [0.74, 13.2], [0.86, 13.2], [1, 14.2]]);
 // Quick to the knuckle, a pause to ease over it, then home.
 const slide = track([[0.3, 0], [0.48, 0.42], [0.6, 0.72], [0.67, 0.82], [0.8, 1]]);
 
 function Moment({ section, metal, carat }) {
   const { camera, size } = useThree();
-  const [map, front] = useTexture(["/images/hand.webp", "/images/hand-front.webp"]);
+  const map = useTexture("/images/hand.webp");
   const ring = useRef(), group = useRef(), next = useRef();
   const calm = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const finger = useMemo(() => buildFinger(), []);
@@ -76,12 +66,11 @@ function Moment({ section, metal, carat }) {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.5 - 0.25, uv.getY(i) * 1.5 - 0.25);
     return g;
   }, []);
-  const [back, over] = useMemo(() => [[map, photoShader, PHOTO], [front, frontShader, FRONT]].map(([tex, shader, box]) => {
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    const [x, y] = middleOf(box);
-    return new THREE.ShaderMaterial({ ...shader, uniforms: { map: { value: tex }, centre: { value: new THREE.Vector2(x, y) }, ring: { value: new THREE.Vector3() }, axis: { value: new THREE.Vector2(1, 0) }, worn: { value: 0 } } });
-  }), [map, front]);
+  const photo = useMemo(() => {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    return new THREE.ShaderMaterial({ ...photoShader, uniforms: { map: { value: map }, centre: { value: new THREE.Vector2(...middleOf(PHOTO)) }, ring: { value: new THREE.Vector3() }, axis: { value: new THREE.Vector2(1, 0) }, worn: { value: 0 } } });
+  }, [map]);
   const s = useMemo(() => ({
     p: null, x: 0, y: 0, point: new THREE.Vector3(), axis: new THREE.Vector3(), up: new THREE.Vector3(), side: new THREE.Vector3(),
     basis: new THREE.Matrix4(), on: new THREE.Quaternion(), free: new THREE.Quaternion(), twist: new THREE.Quaternion(), euler: new THREE.Euler(), z: new THREE.Vector3(0, 0, 1),
@@ -111,37 +100,41 @@ function Moment({ section, metal, carat }) {
     s.free.setFromEuler(s.euler.set(0.5, time * 0.35 + 0.5 + p * 4, 0.1));
     ring.current.quaternion.copy(s.on).slerp(s.free, free);
     ring.current.position.copy(s.point);
-    ring.current.position.x += free * 0.6;
-    ring.current.position.y -= free * (2.1 + Math.sin(time * 1.2) * 0.08);
+    ring.current.position.x -= free * 0.95;
+    ring.current.position.y -= free * (1.6 + Math.sin(time * 1.2) * 0.08);
     ring.current.scale.setScalar((r / RING_BORE) * (1 + free * 0.5));
 
     // The next finger hides whatever part of the band passes over the top
-    const ux = -s.axis.y, uy = s.axis.x, flat = Math.hypot(ux, uy) * Math.sign(uy);
+    const flat = Math.hypot(s.axis.x, s.axis.y), ux = s.axis.y / flat, uy = -s.axis.x / flat;
+    finger.visible = free === 0;
     next.current.visible = free === 0 && k > 0.24;
-    next.current.position.set(s.point.x + (ux / flat) * (r * 0.9 + 1), s.point.y + (uy / flat) * (r * 0.9 + 1), r * 0.38);
-    next.current.rotation.z = Math.atan2(uy / flat, ux / flat);
+    next.current.position.set(s.point.x + ux * (r * 0.9 + 1), s.point.y + uy * (r * 0.9 + 1), r * 0.38);
+    next.current.rotation.z = Math.atan2(uy, ux);
 
-    for (const { uniforms: u } of [back, over]) {
-      u.ring.value.set(s.point.x, s.point.y, r);
-      u.axis.value.set(s.axis.x, s.axis.y).normalize();
-      u.worn.value = ramp(k, 0.24, 0.4);
-    }
+    const u = photo.uniforms;
+    u.ring.value.set(s.point.x, s.point.y, r);
+    u.axis.value.set(s.axis.x, s.axis.y).normalize();
+    u.worn.value = ramp(k, 0.24, 0.4);
 
-    /* Camera. Text sits left on wide screens, below on tall ones. */
-    const aspect = size.width / size.height, tall = clamp01((1.15 - aspect) / 0.6), wide = clamp01((aspect - 1.15) / 0.6);
-    const near = ramp(p, 0.3, 0.74), shot = view(p) * (1 + tall * (0.75 - near * 0.4)), d = shot / (2 * Math.tan(THREE.MathUtils.degToRad(7)));
-    // Drift from the whole hand towards the ring as it arrives
-    camera.position.set((1 - near) * (0.5 - tall * 2.7) + s.x * 0.08, -0.1 * shot * (1 - tall) + s.y * 0.06, d);
-    camera.setViewOffset(size.width, size.height, -0.2 * wide * size.width, 0.2 * tall * size.height, size.width, size.height);
+    /* Camera. Text sits left on wide screens, below on tall ones. The wrist runs
+       out of the picture, so the photo's lower edge always stays just off screen,
+       or behind the text on a phone. */
+    const aspect = size.width / size.height, stacked = size.width <= 860 || aspect <= 1;
+    const shot = view(p) * (stacked ? 1.55 : 1), unit = size.height / shot;
+    camera.position.set(s.x * 0.06 + (stacked ? 0.3 : 0), (stacked ? 0.06 : 0.5) * shot - 2.85 + s.y * 0.04, shot / (2 * Math.tan(THREE.MathUtils.degToRad(7))));
+    // Beside the text: centred in the space that is left, never touching the words
+    const edge = Math.min(size.width * 0.4, Math.max(20, Math.min(84, size.width * 0.05)) + 345);
+    const reach = 5.7 - ramp(p, 0.3, 0.5) * 1.1;
+    const seat = stacked ? size.width / 2 : Math.max((edge + size.width) / 2 - 0.9 * unit, edge + 24 + reach * unit);
+    camera.setViewOffset(size.width, size.height, size.width / 2 - seat, 0, size.width, size.height);
   });
 
   return (
     <group ref={group}>
-      <mesh position={[...middleOf(PHOTO), 0]} material={back} renderOrder={-10} frustumCulled={false}><primitive object={cloth} attach="geometry" /></mesh>
+      <mesh position={[...middleOf(PHOTO), 0]} material={photo} renderOrder={-10} frustumCulled={false}><primitive object={cloth} attach="geometry" /></mesh>
       <primitive object={finger} />
       <mesh ref={next} renderOrder={-5} frustumCulled={false}><planeGeometry args={[2, 3]} /><meshBasicMaterial colorWrite={false} side={THREE.DoubleSide} /></mesh>
       <group ref={ring}><Layers metal={metal} carat={carat} /></group>
-      <mesh position={[...middleOf(FRONT), 0]} material={over} renderOrder={10} frustumCulled={false}><planeGeometry args={[FRONT.w / 100, FRONT.h / 100]} /></mesh>
     </group>
   );
 }
