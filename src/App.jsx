@@ -2,7 +2,7 @@ import React, { Component, lazy, Suspense, useEffect, useMemo, useRef, useState 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowRight, Heart, Menu, Minus, Plus, Search, ShoppingBag, X } from "lucide-react";
-import { byPiece, carats, formatPrice, kinds, metals, products, ROOMS, stones } from "./data";
+import { byPiece, carats, formatPrice, kinds, metals, products, ROOMS, stoneDots, stones } from "./data";
 import { journey, measure, readScroll } from "./scene/journey";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -12,7 +12,8 @@ const Viewer = lazy(() => import("./scene/Viewer"));
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const goTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
-const picture = (p, view = "front") => `/products/${p.piece}-${view}.webp`;
+const picture = (p, view = "front") => (p.still ? photo(p) : `/products/${p.piece}-${view}.webp`);
+const photo = (p, view = "scene") => `/products/photo/${p.piece}-${view}.webp`;
 const roomStyle = (room) => ({ "--room": ROOMS[room][0], "--room-edge": ROOMS[room][1], "--ink": ROOMS[room][2], "--glow": ROOMS[room][3] });
 
 /* Ribbons of light: wide faint strokes under a fine bright one */
@@ -133,22 +134,39 @@ function Choice({ legend, name, options, value, onChange, swatch }) {
   );
 }
 
-function ProductCard({ p, wished, onAdd, onView, onWish }) {
+const material = (p) => p.metal + (p.stone === "No stone" ? "" : `, ${p.stone.toLowerCase()}`);
+
+function ProductCard({ p, feature, wished, onAdd, onView, onWish }) {
   return (
-    <article className={p.feature ? "card feature" : "card"} style={roomStyle(p.room)}>
-      <button className="card-stage" onClick={() => onView(p)} aria-label={`View ${p.name} in 3D`}>
-        <img src={picture(p)} alt="" loading="lazy" width="800" height="800" />
-        <img src={picture(p, "turn")} alt="" loading="lazy" width="800" height="800" className="turn" />
-      </button>
-      <button className="wish" onClick={() => onWish(p.id)} aria-pressed={wished} aria-label={`Save ${p.name}`}>
-        <Heart size={20} fill={wished ? "currentColor" : "none"} strokeWidth={1.5} />
-      </button>
-      <div className="card-info">
-        <h3>{p.name}</h3>
-        <b>{formatPrice(p.price)}</b>
-        <p>{p.metal}{p.stone !== "No stone" && `, ${p.stone.toLowerCase()}`}</p>
-        <button className="btn text" onClick={() => onAdd(p)}>Add to bag</button>
+    <article className={!feature ? "card" : p.feature ? "card feature" : "card feature solo"}>
+      <div className="card-photo">
+        <button className="card-stage" onClick={() => onView(p)} aria-label={p.still ? `View ${p.name}` : `View ${p.name} in 3D`}>
+          <img src={photo(p)} alt="" loading="lazy" />
+          <img src={photo(p, "close")} alt="" loading="lazy" className="close-up" />
+          <span className="card-hint">{p.still ? "View" : "View in 3D"}</span>
+        </button>
+        <button className="wish" onClick={() => onWish(p.id)} aria-pressed={wished} aria-label={`Save ${p.name}`}>
+          <Heart size={19} fill={wished ? "currentColor" : "none"} strokeWidth={1.5} />
+        </button>
       </div>
+      {feature ? (
+        <div className="feature-info">
+          <h3>{p.name}</h3>
+          <p>{p.about}</p>
+          <p className="feature-price"><b>{formatPrice(p.price)}</b><span>{material(p)}</span></p>
+          <div className="actions">
+            <button className="btn solid" onClick={() => onAdd(p)}>Add to bag</button>
+            <button className="btn text" onClick={() => onView(p)}>{p.still ? "View" : "View in 3D"}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="card-info">
+          <h3>{p.name}</h3>
+          <b>{formatPrice(p.price)}</b>
+          <p>{material(p)}</p>
+          <button className="btn text" onClick={() => onAdd(p)} aria-label={`Add ${p.name} to bag`}>Add to bag</button>
+        </div>
+      )}
     </article>
   );
 }
@@ -160,7 +178,7 @@ const readBag = () => {
 
 export default function App() {
   const [config, setConfig] = useState({ piece: "solitaire", metal: "Yellow", stone: "Diamond" });
-  const [kind, setKind] = useState("All"), [search, setSearch] = useState("");
+  const [kind, setKind] = useState("All"), [search, setSearch] = useState(""), [sort, setSort] = useState("featured");
   const [bag, setBag] = useState(readBag), [wishes, setWishes] = useState([]);
   const [bagOpen, setBagOpen] = useState(false), [menuOpen, setMenuOpen] = useState(false), [viewing, setViewing] = useState(null);
   const [email, setEmail] = useState(""), [subscribed, setSubscribed] = useState(false), [toast, setToast] = useState("");
@@ -225,9 +243,10 @@ export default function App() {
   const wish = (id) => setWishes((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]));
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => (kind === "All" || p.kind === kind) && `${p.name} ${p.kind} ${p.metal} ${p.stone}`.toLowerCase().includes(q));
-  }, [kind, search]);
-  useEffect(() => { ScrollTrigger.refresh(); }, [shown.length]);
+    const found = products.filter((p) => (kind === "All" || p.kind === kind) && `${p.name} ${p.kind} ${p.metal} ${p.stone}`.toLowerCase().includes(q));
+    return sort === "featured" ? found : found.sort((a, b) => (sort === "low" ? a.price - b.price : b.price - a.price));
+  }, [kind, search, sort]);
+  useEffect(() => { ScrollTrigger.refresh(); }, [shown]);
   const travel = (id) => { setMenuOpen(false); goTo(id); };
 
   const made = byPiece(config.piece);
@@ -321,7 +340,7 @@ export default function App() {
             <div data-rise>
               <Choice legend="Piece" name="piece" value={config.piece} onChange={set("piece")} options={[["solitaire", "Ring"], ["pendant", "Pendant"], ["earrings", "Earrings"]]} />
               <Choice legend="Gold" name="metal" value={config.metal} onChange={set("metal")} swatch={metals} options={["Yellow", "Rose", "White"].map((m) => [m, m])} />
-              <Choice legend="Stone" name="stone" value={config.stone} onChange={set("stone")} swatch={stones} options={Object.keys(stones).map((s) => [s, s])} />
+              <Choice legend="Stone" name="stone" value={config.stone} onChange={set("stone")} swatch={stoneDots} options={Object.keys(stones).map((s) => [s, s])} />
             </div>
             <p className="price-line" data-rise>{made.name}<span>{formatPrice(made.price)}</span></p>
             <div className="actions" data-rise>
@@ -338,11 +357,20 @@ export default function App() {
               <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, metal or stone" />
             </label>
           </div>
-          <div className="filters" role="group" aria-label="Filter by type">
-            {kinds.map((k) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k}</button>)}
+          <div className="shop-bar">
+            <div className="filters" role="group" aria-label="Filter by type">
+              {kinds.map((k) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k}<small>{k === "All" ? products.length : products.filter((p) => p.kind === k).length}</small></button>)}
+            </div>
+            <label className="sort">Sort by
+              <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="featured">Featured</option>
+                <option value="low">Price, low to high</option>
+                <option value="high">Price, high to low</option>
+              </select>
+            </label>
           </div>
-          <div className="grid">
-            {shown.map((p) => <ProductCard key={p.id} p={p} wished={wishes.includes(p.id)} onAdd={add} onView={setViewing} onWish={wish} />)}
+          <div className={shown.length === 2 ? "grid pair" : "grid"}>
+            {shown.map((p) => <ProductCard key={p.id} p={p} feature={shown.length === 1 || (p.feature && sort === "featured" && shown.length !== 2)} wished={wishes.includes(p.id)} onAdd={add} onView={setViewing} onWish={wish} />)}
           </div>
           {!shown.length && (
             <p className="empty">Nothing matches that. <button className="btn text" onClick={() => { setSearch(""); setKind("All"); }}>Show every piece</button></p>
@@ -376,7 +404,7 @@ export default function App() {
         <div className="footer-row">
           <span>© 2026 Aurelle. Concept store.</span>
           <span>Complimentary shipping over ₹15,000</span>
-          <span>Film and hand: <a href="https://mixkit.co/free-stock-video/hands-of-a-bride-with-the-ring-and-her-bouquet-5223/" target="_blank" rel="noreferrer">Mixkit</a></span>
+          <span>Film: <a href="https://mixkit.co/free-stock-video/hands-of-a-bride-with-the-ring-and-her-bouquet-5223/" target="_blank" rel="noreferrer">Mixkit</a>. Hand: <a href="https://burst.shopify.com/photos/stylish-nail-polish" target="_blank" rel="noreferrer">Sarah Pflug</a>. Photos: Alexandra Lee and Farah, <a href="https://burst.shopify.com" target="_blank" rel="noreferrer">Burst</a></span>
           <a href="mailto:hello@aurelle.example">Contact</a>
         </div>
       </footer>
@@ -395,7 +423,7 @@ export default function App() {
             <ul>
               {bag.map((x) => (
                 <li key={x.id}>
-                  <div className="thumb" style={roomStyle(x.room)}><img src={picture(x)} alt="" /></div>
+                  <div className={x.still ? "thumb still" : "thumb"} style={roomStyle(x.room)}><img src={picture(x)} alt="" /></div>
                   <div>
                     <b>{x.name}</b>
                     <small>{x.metal}{x.stone !== "No stone" && `, ${x.stone.toLowerCase()}`}{x.custom && ". Your design"}</small>
@@ -422,9 +450,11 @@ export default function App() {
           <div className="viewer-inner" style={roomStyle(viewing.room)}>
             <button className="icon close" onClick={() => setViewing(null)} aria-label="Close"><X strokeWidth={1.5} /></button>
             <div className="viewer-stage">
-              <Fallback fallback={<img src={picture(viewing)} alt={viewing.name} />}>
-                <Suspense fallback={null}><Viewer product={viewing} /></Suspense>
-              </Fallback>
+              {viewing.still ? <img className="viewer-photo" src={photo(viewing, "close")} alt={viewing.name} /> : (
+                <Fallback fallback={<img src={picture(viewing)} alt={viewing.name} />}>
+                  <Suspense fallback={null}><Viewer product={viewing} /></Suspense>
+                </Fallback>
+              )}
             </div>
             <div className="viewer-copy">
               <h2>{viewing.name}</h2>

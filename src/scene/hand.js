@@ -1,22 +1,25 @@
 import * as THREE from "three";
 import { track } from "./journey";
 
-/* The hand is one frame of real footage (Mixkit 5206), cut out and cleaned.
-   Here are the few things the 3D ring needs to know about it: where the ring
-   finger runs and how thick it is, in the photo's own pixels. */
-export const PHOTO = { w: 1300, h: 1120 };
-const SEAT = [650, 808];
+/* The hand is a photograph (Burst, by Sarah Pflug): whole, down to the forearm,
+   with its own shadow on the table. Here are the few things the 3D ring needs
+   to know about it: where the ring finger runs and how thick it is, in the
+   photo's own pixels. */
+export const PHOTO = { w: 1400, h: 1962 };
+/* Each nail: centre, half width, half length, tilt */
+export const NAILS = [[360, 470, 27, 52, -0.07], [574, 243, 37, 67, -0.03], [743, 139, 36, 63, -0.03], [983, 212, 39, 64, 0.04], [1281, 752, 41, 84, 0.27]];
+const SEAT = [612, 790];
 export const toWorld = (x, y) => [(x - SEAT[0]) / 100, (SEAT[1] - y) / 100];
 export const middleOf = ({ x = 0, y = 0, w, h }) => toWorld(x + w / 2, y + h / 2);
 
 // From open air beyond the nail (s = 0) to the seat (s = 1)
 const line = new THREE.CatmullRomCurve3(
-  [[352, 25], [368, 85], [390, 155], [425, 280], [480, 400], [560, 560], [612, 690], SEAT].map(([x, y]) => new THREE.Vector3(...toWorld(x, y), 0)),
+  [[572, -70], [572, 60], [573, 178], [577, 290], [586, 400], [594, 510], [603, 630], SEAT].map(([x, y]) => new THREE.Vector3(...toWorld(x, y), 0)),
 );
-const girth = track([[0, 0.62], [0.24, 0.63], [0.45, 0.74], [0.72, 0.95], [0.86, 0.96], [1, 0.96]]);
+const girth = track([[0, 0.55], [0.29, 0.55], [0.43, 0.6], [0.66, 0.66], [0.81, 0.745], [0.9, 0.755], [1, 0.75]]);
 
-/* The finger tips away from the camera and the stone faces up and outwards. */
-const AWAY = 0.2, FACE = 0.8;
+/* Seen from above: the finger lies flat and the stone faces the camera. */
+const AWAY = 0.06, FACE = 1.36;
 export const along = (s, point, axis, up) => {
   line.getPointAt(s, point);
   line.getTangentAt(s, axis).negate();

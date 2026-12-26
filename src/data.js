@@ -14,6 +14,19 @@ export const products = [
     about: "An open cuff with one soft ridge that turns as it travels around the wrist." },
   { id: 6, name: "Muse Signet Ring", kind: "Rings", price: 38500, metal: "18K Yellow Gold", stone: "Onyx", piece: "signet", tone: "Yellow", room: "ember",
     about: "A broad oval of polished onyx set into a heavy yellow gold band." },
+  // Photographed pieces: no 3D model, so they open as pictures. Materials and prices are placeholders.
+  { id: 11, name: "Azure Halo Ring", kind: "Rings", price: 84500, metal: "Rose Gold", stone: "Blue stone and diamond", piece: "halo", room: "rose", still: true,
+    about: "An oval blue stone held in a ring of small diamonds, on a plain rose gold band." },
+  { id: 12, name: "Fleur Ring Set", kind: "Rings", price: 112000, metal: "Rose Gold", stone: "Diamond", piece: "blossom", room: "rose", still: true,
+    about: "A diamond framed like an open flower, with a faceted rose gold band to wear beside it." },
+  { id: 13, name: "Rivière Bangle", kind: "Bracelets", price: 56400, metal: "Yellow Gold", stone: "Diamond", piece: "bangle", room: "gold", still: true,
+    about: "A slim gold bangle with a single row of small stones around its edge." },
+  { id: 14, name: "Trois Layered Necklace", kind: "Necklaces", price: 38900, metal: "Yellow Gold", stone: "No stone", piece: "trio", room: "gold", still: true,
+    about: "Three fine chains worn as one, with a slender bar and a small hammered disc." },
+  { id: 15, name: "Marbre Studs", kind: "Earrings", price: 12800, metal: "Sterling Silver", stone: "White marbled stone", piece: "studs", room: "pearl", still: true,
+    about: "Round studs of white stone with natural grey veins, in polished silver rims." },
+  { id: 16, name: "Flèche Open Bangle", kind: "Bracelets", price: 24600, metal: "Yellow Gold", stone: "No stone", piece: "arrow", room: "gold", still: true,
+    about: "One fine gold wire that wraps the wrist, tail and tip of an arrow meeting at the front." },
 ];
 // Placeholder prices for the solitaire; the layered ring moves by the same steps. `r` is the girdle radius, drawn about 12% larger than life.
 export const carats = {
@@ -28,6 +41,8 @@ export const formatPrice = (n) => "₹" + n.toLocaleString("en-IN");
 export const metals = { Yellow: "#f4b95e", Rose: "#f2ab92", White: "#f3f1ef", Silver: "#f4f6f8" };
 // Light that survives a trip through the stone.
 export const stones = { Diamond: "#ffffff", Emerald: "#2fc27f", Ruby: "#f0264d", Sapphire: "#3c6cf5" };
+// The same stones as quiet, matte dots on the buttons; the gems themselves keep their fire.
+export const stoneDots = { Diamond: "#ffffff", Emerald: "#7f9d8a", Ruby: "#b0707a", Sapphire: "#7d8eae" };
 
 // One chocolate family, lit to suit the metal in front of it.
 // [centre of the room, edge of the room, text colour, light behind the piece]
