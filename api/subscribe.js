@@ -1,3 +1,5 @@
+import { notification, thankYou } from "./_emails.js";
+
 // Receives the email sign-up and forwards it to the Google Apps Script web app, which adds
 // a row to the sheet and sends the notification and thank-you emails. Runs as a Vercel
 // function when deployed, and through vite.config.js in dev and preview.
@@ -45,19 +47,22 @@ export async function POST(request) {
     return reply(503, { error: "Sign-up is not connected" });
   }
 
+  const page = typeof data.page === "string" && /^https?:\/\//.test(data.page) ? data.page.slice(0, 500) : "";
+  const person = { name, email, phone, page };
+  const secret = process.env.EMAIL_SECRET;
+  if (!secret) console.warn("[subscribe] EMAIL_SECRET is not set, so the script sends its default emails");
+
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
-        name,
-        email,
-        phone,
+        ...person,
         service: "Pendyora updates",
         message: "Signed up on the Pendyora website to hear about new pieces first.",
-        page: typeof data.page === "string" && /^https?:\/\//.test(data.page) ? data.page.slice(0, 500) : "",
         sheetName: process.env.GOOGLE_SHEETS_SHEET_NAME || undefined,
         notifyEmail: process.env.CONTACT_NOTIFY_EMAIL || undefined,
+        ...(secret && { emailSecret: secret, emails: { notification: notification(person), thankYou: thankYou(person) } }),
       }),
       signal: AbortSignal.timeout(25000),
     });

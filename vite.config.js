@@ -15,7 +15,7 @@ const serve = ({ middlewares }) => {
 };
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), ["GOOGLE_", "CONTACT_"]);
+  const env = loadEnv(mode, process.cwd(), ["GOOGLE_", "CONTACT_", "EMAIL_"]);
   for (const key in env) process.env[key] ??= env[key];
   return { plugins: [{ name: "api", configureServer: serve, configurePreviewServer: serve }] };
 });
