@@ -203,7 +203,7 @@ function Showcase({ items, wishes, onAdd, onView, onWish }) {
 
 const readBag = () => {
   // Saved bags can outlive a piece or its colours, so take those from the catalogue.
-  try { return (JSON.parse(localStorage.getItem("aurelle-bag")) || []).filter((x) => (x.still ? collection.some((c) => c.id === x.id) : byPiece(x.piece))).map((x) => (x.still ? x : { ...x, room: byPiece(x.piece).room })); } catch { return []; }
+  try { return (JSON.parse(localStorage.getItem("pendyora-bag")) || []).filter((x) => (x.still ? collection.some((c) => c.id === x.id) : byPiece(x.piece))).map((x) => (x.still ? x : { ...x, room: byPiece(x.piece).room })); } catch { return []; }
 };
 
 export default function App() {
@@ -211,12 +211,12 @@ export default function App() {
   const [kind, setKind] = useState("All"), [search, setSearch] = useState(""), [sort, setSort] = useState("featured");
   const [bag, setBag] = useState(readBag), [wishes, setWishes] = useState([]);
   const [bagOpen, setBagOpen] = useState(false), [menuOpen, setMenuOpen] = useState(false), [viewing, setViewing] = useState(null);
-  const [email, setEmail] = useState(""), [subscribed, setSubscribed] = useState(false), [toast, setToast] = useState("");
+  const [email, setEmail] = useState(""), [signup, setSignup] = useState("idle"), [toast, setToast] = useState("");
   const root = useRef(), toastTimer = useRef();
   const count = bag.reduce((s, x) => s + x.qty, 0), total = bag.reduce((s, x) => s + x.price * x.qty, 0);
   const set = (key) => (value) => setConfig((c) => ({ ...c, [key]: value }));
 
-  useEffect(() => { try { localStorage.setItem("aurelle-bag", JSON.stringify(bag)); } catch { /* private mode */ } }, [bag]);
+  useEffect(() => { try { localStorage.setItem("pendyora-bag", JSON.stringify(bag)); } catch { /* private mode */ } }, [bag]);
 
   useEffect(() => {
     journey.room = root.current;
@@ -298,12 +298,29 @@ export default function App() {
   };
   const nav = [["making", "Craft"], ["pendant", "Pieces"], ["atelier", "Atelier"], ["shop", "Shop"], ["worn", "Try on"]];
 
+  const subscribe = async (e) => {
+    e.preventDefault();
+    if (signup === "sending") return;
+    const website = e.currentTarget.elements.website.value;
+    setSignup("sending");
+    try {
+      const res = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, website, page: window.location.origin + window.location.pathname }),
+      });
+      if (!res.ok || !(await res.json()).ok) throw new Error();
+      setSignup("done");
+      setEmail("");
+    } catch { setSignup("error"); }
+  };
+
   return (
     <div className="site" ref={root}>
       <a className="skip" href="#shop">Skip to the shop</a>
       <div className="room" aria-hidden="true"><img className="silk" src="/images/silk.webp" alt="" ref={(el) => { journey.silk = el; }} /></div>
       <div className="words" aria-hidden="true">
-        {[[0, "Aurelle"], [3, "Lumière"], [4, "Étoile"], [5, "Petale"]].map(([c, w]) => (
+        {[[0, "Pendyora"], [3, "Lumière"], [4, "Étoile"], [5, "Petale"]].map(([c, w]) => (
           <span key={c} ref={(el) => { journey.words[c] = el; }} style={c ? { opacity: 0 } : undefined}>{w}</span>
         ))}
       </div>
@@ -315,7 +332,7 @@ export default function App() {
       <header className="site-header">
         <button className="icon menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={22} strokeWidth={1.5} /></button>
         <nav aria-label="Main">{nav.map(([id, label]) => <button key={id} onClick={() => travel(id)}>{label}</button>)}</nav>
-        <button className="mark" onClick={() => travel("top")} aria-label="Aurelle, back to the start">Aurelle</button>
+        <button className="mark" onClick={() => travel("top")} aria-label="Pendyora, back to the start">Pendyora</button>
         <button className="bag-button" onClick={() => setBagOpen(true)} aria-label={`Open bag, ${count} item${count === 1 ? "" : "s"}`}>
           <ShoppingBag size={20} strokeWidth={1.5} />{count > 0 && <span>{count}</span>}
         </button>
@@ -323,7 +340,7 @@ export default function App() {
 
       <main>
         <Chapter id="top" length={200} side="opening">
-          <h1 className="sr-only">Aurelle fine jewellery</h1>
+          <h1 className="sr-only">Pendyora fine jewellery</h1>
           <p className="opening-line" data-rise>Fine jewellery in gold and diamond.</p>
           <div className="actions" data-rise>
             <button className="btn solid" onClick={() => travel("shop")}>Shop the collection</button>
@@ -412,14 +429,16 @@ export default function App() {
         <section id="house" className="house">
           <p className="house-line">We believe the most beautiful things gather meaning with time. A gift, a promise, a quiet reminder of who you are.</p>
           <div>
-            <form onSubmit={(e) => { e.preventDefault(); setSubscribed(true); setEmail(""); }}>
-              {subscribed ? <p role="status">Thank you. You are on the list.</p> : (
+            <form onSubmit={subscribe}>
+              {signup === "done" ? <p role="status">Thank you. You are on the list.</p> : (
                 <>
                   <label htmlFor="email">Hear about new pieces first</label>
                   <div className="email-row">
                     <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" />
-                    <button className="icon" aria-label="Subscribe"><ArrowRight size={22} strokeWidth={1.5} /></button>
+                    <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+                    <button className="icon" aria-label="Subscribe" disabled={signup === "sending"}><ArrowRight size={22} strokeWidth={1.5} /></button>
                   </div>
+                  <p className="email-note" role="status">{signup === "sending" ? "Adding you to the list…" : signup === "error" ? "That did not go through. Please try again in a moment." : ""}</p>
                 </>
               )}
             </form>
@@ -428,12 +447,12 @@ export default function App() {
       </main>
 
       <footer>
-        <div className="footer-mark" aria-hidden="true">Aurelle</div>
+        <div className="footer-mark" aria-hidden="true">Pendyora</div>
         <div className="footer-row">
-          <span>© 2026 Aurelle. Concept store.</span>
+          <span>© 2026 Pendyora. Concept store.</span>
           <span>Complimentary shipping over ₹15,000</span>
-          <span>Film: <a href="https://mixkit.co/free-stock-video/hands-of-a-bride-with-the-ring-and-her-bouquet-5223/" target="_blank" rel="noreferrer">Mixkit</a>. Hand: <a href="https://burst.shopify.com/photos/silver-nails" target="_blank" rel="noreferrer">Sarah Pflug</a>, Burst</span>
-          <a href="mailto:hello@aurelle.example">Contact</a>
+          <span>This website was created by <a href="https://vishvarth.com" target="_blank" rel="noreferrer">vishvarth.com</a></span>
+          <a href="mailto:contact@vishvarth.com">Contact</a>
         </div>
       </footer>
 

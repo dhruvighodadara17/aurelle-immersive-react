@@ -28,6 +28,7 @@ img { display: block; max-width: 100%; }
   background: radial-gradient(ellipse 13% 4% at 50% 51%, #6b3514b3, #8a4a2059 50%, transparent), radial-gradient(ellipse 24% 9% at 55% 54%, #a0623566, transparent), radial-gradient(ellipse 38% 16% at 60% 60%, #b9794a47, transparent); }
 .words { overflow: hidden; pointer-events: none; }
 .words span { position: absolute; inset: 0; display: grid; place-items: center; font: 400 27vw/1 var(--display); letter-spacing: -0.045em; white-space: nowrap; color: #4a230e; padding-bottom: 5vh; will-change: transform, opacity; }
+.words span:first-child { font-size: 20.3vw; }
 .words span:not(:first-child) { opacity: 0; color: color-mix(in srgb, var(--ink) 9%, transparent); }
 .world { pointer-events: none; opacity: 0; transition: opacity 0.9s; }
 .world.is-ready { opacity: 1; }
@@ -162,8 +163,11 @@ main, footer { position: relative; }
 .email-row { display: flex; border-bottom: 1px solid currentColor; }
 .email-row input { flex: 1; min-width: 0; min-height: 52px; background: none; border: 0; outline: 0; }
 .email-row:focus-within { box-shadow: 0 1px 0 currentColor; }
+.email-row .trap { position: absolute; left: -9999px; }
+.email-row button:disabled { opacity: 0.4; }
+.email-note { min-height: 1.6em; margin-top: 10px; font-size: 0.9375rem; }
 footer { background: var(--paper); color: var(--umber); overflow: hidden; }
-.footer-mark { font: 400 28.5vw/0.8 var(--display); letter-spacing: -0.045em; text-align: center; white-space: nowrap; color: #eccdb5; padding-top: 7vw; }
+.footer-mark { font: 400 21.5vw/1.2 var(--display); letter-spacing: -0.045em; text-align: center; white-space: nowrap; color: #eccdb5; padding-top: 4.5vw; }
 .footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 36px; padding: 40px var(--gutter) 34px; font-size: 0.9375rem; }
 
 /* Dialogs */
