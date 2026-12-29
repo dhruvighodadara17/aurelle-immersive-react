@@ -1,19 +1,19 @@
 import React, { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowRight, Heart, Menu, Minus, Plus, Search, ShoppingBag, X } from "lucide-react";
-import { byPiece, carats, formatPrice, kinds, metals, products, ROOMS, stoneDots, stones } from "./data";
+import { ArrowLeft, ArrowRight, Heart, Menu, Minus, Plus, Search, ShoppingBag, X } from "lucide-react";
+import { byPiece, carats, collection, formatPrice, kinds, metals, ROOMS, stoneDots, stones } from "./data";
 import { journey, measure, readScroll } from "./scene/journey";
 
 gsap.registerPlugin(ScrollTrigger);
 const World = lazy(() => import("./scene/World"));
-const TryOn = lazy(() => import("./scene/TryOn"));
+const Portrait = lazy(() => import("./scene/Portrait"));
 const Viewer = lazy(() => import("./scene/Viewer"));
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const goTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
 const picture = (p, view = "front") => (p.still ? photo(p) : `/products/${p.piece}-${view}.webp`);
-const photo = (p, view = "scene") => `/products/photo/${p.piece}-${view}.webp`;
+const photo = (p) => `/products/photo/${p.piece}.webp`;
 const roomStyle = (room) => ({ "--room": ROOMS[room][0], "--room-edge": ROOMS[room][1], "--ink": ROOMS[room][2], "--glow": ROOMS[room][3] });
 
 /* Ribbons of light: wide faint strokes under a fine bright one */
@@ -65,6 +65,7 @@ function PieceChapter({ id, piece, side, length, title, onAdd, onView, children 
 function Worn({ onAdd }) {
   const ref = useRef();
   const [metal, setMetal] = useState("White"), [carat, setCarat] = useState("1.5 ct");
+  const [close, setClose] = useState(false);
   const [near, setNear] = useState(false), [live, setLive] = useState(false);
   useEffect(() => {
     const load = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "120% 0px" });
@@ -78,11 +79,6 @@ function Worn({ onAdd }) {
   return (
     <section id="worn" className="worn" ref={ref} style={roomStyle("gold")}>
       <div className="worn-pin">
-        <div className="worn-stage" aria-hidden="true">
-          <Fallback fallback={<img src="/images/hand.webp" alt="" />}>
-            <Suspense fallback={null}>{near && <TryOn section={ref} live={live} metal={metal} carat={carat} />}</Suspense>
-          </Fallback>
-        </div>
         <div className="copy">
           <h2 data-rise>See it on the hand.</h2>
           <p data-rise>Keep scrolling. Three rows of diamonds slide past the nail, over the knuckle and home.</p>
@@ -92,6 +88,17 @@ function Worn({ onAdd }) {
           </div>
           <p className="price-line" data-rise>{p.name}<span>{formatPrice(price)}</span></p>
           <div className="actions" data-rise><button className="btn solid" onClick={addThis}>Add this ring to bag</button></div>
+        </div>
+        <div className="worn-hand">
+          <div className="worn-stage" aria-hidden="true">
+            <Fallback fallback={<img src="/images/hand-portrait.webp" alt="" />}>
+              <Suspense fallback={null}>{near && <Portrait section={ref} live={live} metal={metal} carat={carat} close={close} onArrive={setClose} />}</Suspense>
+            </Fallback>
+          </div>
+          <div className="worn-view" role="group" aria-label="View">
+            <button aria-pressed={!close} onClick={() => setClose(false)}>Whole hand</button>
+            <button aria-pressed={close} onClick={() => setClose(true)}>Close up</button>
+          </div>
         </div>
       </div>
     </section>
@@ -136,44 +143,67 @@ function Choice({ legend, name, options, value, onChange, swatch }) {
 
 const material = (p) => p.metal + (p.stone === "No stone" ? "" : `, ${p.stone.toLowerCase()}`);
 
-function ProductCard({ p, feature, wished, onAdd, onView, onWish }) {
+/* The collection as a showcase: one photograph at the front, its neighbours waiting
+   on a curve either side. Arrows, a swipe, a neighbour or a small picture moves it on. */
+function Showcase({ items, wishes, onAdd, onView, onWish }) {
+  const [at, setAt] = useState(0), strip = useRef(), from = useRef(null), swiped = useRef(false);
+  const n = items.length, now = Math.min(at, n - 1), p = items[now], half = Math.floor((n - 1) / 2);
+  const step = (by) => setAt((now + by + n) % n);
+  useEffect(() => {
+    const el = strip.current, on = el?.children[now];
+    if (on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.clientWidth) / 2, behavior: calm() ? "auto" : "smooth" });
+  }, [now, items]);
   return (
-    <article className={!feature ? "card" : p.feature ? "card feature" : "card feature solo"}>
-      <div className="card-photo">
-        <button className="card-stage" onClick={() => onView(p)} aria-label={p.still ? `View ${p.name}` : `View ${p.name} in 3D`}>
-          <img src={photo(p)} alt="" loading="lazy" />
-          <img src={photo(p, "close")} alt="" loading="lazy" className="close-up" />
-          <span className="card-hint">{p.still ? "View" : "View in 3D"}</span>
-        </button>
-        <button className="wish" onClick={() => onWish(p.id)} aria-pressed={wished} aria-label={`Save ${p.name}`}>
-          <Heart size={19} fill={wished ? "currentColor" : "none"} strokeWidth={1.5} />
-        </button>
+    <div className="showcase">
+      <div className="show-stage"
+        onPointerDown={(e) => { from.current = e.clientX; swiped.current = false; }}
+        onPointerUp={(e) => {
+          const by = from.current === null ? 0 : e.clientX - from.current;
+          from.current = null;
+          if (Math.abs(by) > 40 && n > 1) { swiped.current = true; step(by < 0 ? 1 : -1); }
+        }}
+        onPointerCancel={() => { from.current = null; }}>
+        {items.map((x, i) => {
+          const d = ((i - now + n + half) % n) - half, far = Math.abs(d);
+          return (
+            <button key={x.id} className={`show-piece${d ? "" : " on"}${x.tall ? " tall" : ""}`} tabIndex={d ? -1 : 0} aria-hidden={!!d} draggable={false}
+              style={{ "--d": d, "--far": far, zIndex: 5 - Math.min(far, 4), opacity: far > 1 ? 0 : [1, 0.7, 0][far], pointerEvents: far > 1 ? "none" : undefined }}
+              onClick={() => { if (swiped.current) swiped.current = false; else if (d) setAt(i); else onView(x); }} aria-label={`View ${x.name}`}>
+              <img src={photo(x)} alt="" loading="lazy" draggable={false} />
+            </button>
+          );
+        })}
+        {n > 1 && (
+          <>
+            <button className="show-arrow back" onClick={() => step(-1)} aria-label="Previous piece"><ArrowLeft size={22} strokeWidth={1.5} /></button>
+            <button className="show-arrow next" onClick={() => step(1)} aria-label="Next piece"><ArrowRight size={22} strokeWidth={1.5} /></button>
+          </>
+        )}
       </div>
-      {feature ? (
-        <div className="feature-info">
-          <h3>{p.name}</h3>
-          <p>{p.about}</p>
-          <p className="feature-price"><b>{formatPrice(p.price)}</b><span>{material(p)}</span></p>
-          <div className="actions">
-            <button className="btn solid" onClick={() => onAdd(p)}>Add to bag</button>
-            <button className="btn text" onClick={() => onView(p)}>{p.still ? "View" : "View in 3D"}</button>
-          </div>
+      <div className="show-info" key={p.id} aria-live="polite">
+        <h3>{p.name}</h3>
+        <p>{p.about}</p>
+        <p className="show-price"><b>{formatPrice(p.price)}</b><span>{material(p)}</span></p>
+        <div className="actions">
+          <button className="btn solid" onClick={() => onAdd(p)}>Add to bag</button>
+          <button className="btn text" onClick={() => onView(p)}>View larger</button>
+          <button className="icon" onClick={() => onWish(p.id)} aria-pressed={wishes.includes(p.id)} aria-label={`Save ${p.name}`}>
+            <Heart size={21} fill={wishes.includes(p.id) ? "currentColor" : "none"} strokeWidth={1.5} />
+          </button>
         </div>
-      ) : (
-        <div className="card-info">
-          <h3>{p.name}</h3>
-          <b>{formatPrice(p.price)}</b>
-          <p>{material(p)}</p>
-          <button className="btn text" onClick={() => onAdd(p)} aria-label={`Add ${p.name} to bag`}>Add to bag</button>
+      </div>
+      {n > 1 && (
+        <div className="show-strip" ref={strip}>
+          {items.map((x, i) => <button key={x.id} aria-label={x.name} aria-current={i === now} onClick={() => setAt(i)}><img src={photo(x)} alt="" loading="lazy" /></button>)}
         </div>
       )}
-    </article>
+    </div>
   );
 }
 
 const readBag = () => {
   // Saved bags can outlive a piece or its colours, so take those from the catalogue.
-  try { return (JSON.parse(localStorage.getItem("aurelle-bag")) || []).filter((x) => byPiece(x.piece)).map((x) => ({ ...x, room: byPiece(x.piece).room })); } catch { return []; }
+  try { return (JSON.parse(localStorage.getItem("aurelle-bag")) || []).filter((x) => (x.still ? collection.some((c) => c.id === x.id) : byPiece(x.piece))).map((x) => (x.still ? x : { ...x, room: byPiece(x.piece).room })); } catch { return []; }
 };
 
 export default function App() {
@@ -204,7 +234,7 @@ export default function App() {
     window.addEventListener("pointermove", move);
 
     const ctx = gsap.context(() => {
-      ScrollTrigger.create({ trigger: "#shop", start: "top 60px", end: "bottom 60px", toggleClass: { targets: ".site-header", className: "on-paper" } });
+      ScrollTrigger.create({ trigger: "#shop", start: "top 60px", end: "bottom 60px", toggleClass: { targets: ".site-header", className: "on-linen" } });
       ScrollTrigger.create({ trigger: "#film", start: "top 60px", end: "bottom 60px", toggleClass: { targets: ".site-header", className: "on-paper" } });
       ScrollTrigger.create({ trigger: "#house", start: "top 60px", end: 1e7, toggleClass: { targets: ".site-header", className: "on-dark" } });
       ScrollTrigger.create({ trigger: "#top", start: "bottom 70%", end: 1e7, toggleClass: { targets: ".site-header", className: "show-mark" } });
@@ -243,7 +273,7 @@ export default function App() {
   const wish = (id) => setWishes((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]));
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const found = products.filter((p) => (kind === "All" || p.kind === kind) && `${p.name} ${p.kind} ${p.metal} ${p.stone}`.toLowerCase().includes(q));
+    const found = collection.filter((p) => (kind === "All" || p.kind === kind) && `${p.name} ${p.kind} ${p.metal} ${p.stone}`.toLowerCase().includes(q));
     return sort === "featured" ? found : found.sort((a, b) => (sort === "low" ? a.price - b.price : b.price - a.price));
   }, [kind, search, sort]);
   useEffect(() => { ScrollTrigger.refresh(); }, [shown]);
@@ -359,7 +389,7 @@ export default function App() {
           </div>
           <div className="shop-bar">
             <div className="filters" role="group" aria-label="Filter by type">
-              {kinds.map((k) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k}<small>{k === "All" ? products.length : products.filter((p) => p.kind === k).length}</small></button>)}
+              {kinds.map((k) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k}<small>{k === "All" ? collection.length : collection.filter((p) => p.kind === k).length}</small></button>)}
             </div>
             <label className="sort">Sort by
               <select value={sort} onChange={(e) => setSort(e.target.value)}>
@@ -369,9 +399,7 @@ export default function App() {
               </select>
             </label>
           </div>
-          <div className={shown.length === 2 ? "grid pair" : "grid"}>
-            {shown.map((p) => <ProductCard key={p.id} p={p} feature={shown.length === 1 || (p.feature && sort === "featured" && shown.length !== 2)} wished={wishes.includes(p.id)} onAdd={add} onView={setViewing} onWish={wish} />)}
-          </div>
+          {shown.length > 0 && <Showcase key={`${kind}-${sort}-${search}`} items={shown} wishes={wishes} onAdd={add} onView={setViewing} onWish={wish} />}
           {!shown.length && (
             <p className="empty">Nothing matches that. <button className="btn text" onClick={() => { setSearch(""); setKind("All"); }}>Show every piece</button></p>
           )}
@@ -404,7 +432,7 @@ export default function App() {
         <div className="footer-row">
           <span>© 2026 Aurelle. Concept store.</span>
           <span>Complimentary shipping over ₹15,000</span>
-          <span>Film: <a href="https://mixkit.co/free-stock-video/hands-of-a-bride-with-the-ring-and-her-bouquet-5223/" target="_blank" rel="noreferrer">Mixkit</a>. Hand: <a href="https://burst.shopify.com/photos/stylish-nail-polish" target="_blank" rel="noreferrer">Sarah Pflug</a>. Photos: Alexandra Lee and Farah, <a href="https://burst.shopify.com" target="_blank" rel="noreferrer">Burst</a></span>
+          <span>Film: <a href="https://mixkit.co/free-stock-video/hands-of-a-bride-with-the-ring-and-her-bouquet-5223/" target="_blank" rel="noreferrer">Mixkit</a>. Hand: <a href="https://burst.shopify.com/photos/silver-nails" target="_blank" rel="noreferrer">Sarah Pflug</a>, Burst</span>
           <a href="mailto:hello@aurelle.example">Contact</a>
         </div>
       </footer>
@@ -450,7 +478,7 @@ export default function App() {
           <div className="viewer-inner" style={roomStyle(viewing.room)}>
             <button className="icon close" onClick={() => setViewing(null)} aria-label="Close"><X strokeWidth={1.5} /></button>
             <div className="viewer-stage">
-              {viewing.still ? <img className="viewer-photo" src={photo(viewing, "close")} alt={viewing.name} /> : (
+              {viewing.still ? <img className={viewing.tall ? "viewer-photo tall" : "viewer-photo"} src={photo(viewing)} alt={viewing.name} /> : (
                 <Fallback fallback={<img src={picture(viewing)} alt={viewing.name} />}>
                   <Suspense fallback={null}><Viewer product={viewing} /></Suspense>
                 </Fallback>

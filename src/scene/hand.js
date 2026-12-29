@@ -12,6 +12,9 @@ const SEAT = [612, 790];
 export const toWorld = (x, y) => [(x - SEAT[0]) / 100, (SEAT[1] - y) / 100];
 export const middleOf = ({ x = 0, y = 0, w, h }) => toWorld(x + w / 2, y + h / 2);
 
+// The hand rests on its fingertips and wrist, highest at the knuckles (the shader has the same curve)
+export const arch = (y) => 0.55 * Math.exp(-Math.pow((y + 0.6) / 4.5, 2));
+
 // From open air beyond the nail (s = 0) to the seat (s = 1)
 const line = new THREE.CatmullRomCurve3(
   [[572, -70], [572, 60], [573, 178], [577, 290], [586, 400], [594, 510], [603, 630], SEAT].map(([x, y]) => new THREE.Vector3(...toWorld(x, y), 0)),
@@ -22,6 +25,7 @@ const girth = track([[0, 0.55], [0.29, 0.55], [0.43, 0.6], [0.66, 0.66], [0.81, 
 const AWAY = 0.06, FACE = 1.36;
 export const along = (s, point, axis, up) => {
   line.getPointAt(s, point);
+  point.z = arch(point.y);
   line.getTangentAt(s, axis).negate();
   up.set(axis.y, -axis.x, 0).multiplyScalar(Math.cos(FACE)).setZ(Math.sin(FACE));
   axis.multiplyScalar(Math.cos(AWAY)).setZ(-Math.sin(AWAY));
@@ -34,7 +38,7 @@ export function buildFinger(count = 60) {
   const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 28, 20), new THREE.MeshBasicMaterial({ colorWrite: false }), count);
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), a = new THREE.Vector3(), u = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
-    const t = 0.17 + (i / (count - 1)) * 1.05, s = Math.min(1, t), r = along(s, p, a, u) * 0.95;
+    const t = 0.17 + (i / (count - 1)) * 1.05, s = Math.min(1, t), r = along(s, p, a, u) * 0.89;
     p.addScaledVector(a, -(t - s) * 5.6);
     beads.setMatrixAt(i, m.makeScale(r, r, r).setPosition(p));
   }

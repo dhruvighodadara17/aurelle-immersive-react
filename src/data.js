@@ -1,6 +1,6 @@
-// `piece` selects the 3D model, `room` the colour behind it (see ROOMS).
+// The pieces modelled in 3D for the story sections. `piece` selects the model, `room` the colour behind it (see ROOMS).
 export const products = [
-  { id: 7, name: "Soleil Solitaire Ring", kind: "Rings", price: 165000, metal: "18K Yellow Gold", stone: "Diamond", piece: "solitaire", tone: "Yellow", room: "gold", feature: true,
+  { id: 7, name: "Soleil Solitaire Ring", kind: "Rings", price: 165000, metal: "18K Yellow Gold", stone: "Diamond", piece: "solitaire", tone: "Yellow", room: "gold",
     about: "A round brilliant in four slim gold claws, a smaller one close at each side, and a single slim band lined with small diamonds." },
   { id: 8, name: "Trine Layered Ring", kind: "Rings", price: 185000, metal: "18K White and Rose Gold", stone: "Diamond", piece: "layers", tone: "White", room: "rose",
     about: "Three slim rows of diamonds, the middle one in rose gold, that part around the finger and meet beneath a single round brilliant." },
@@ -14,19 +14,6 @@ export const products = [
     about: "An open cuff with one soft ridge that turns as it travels around the wrist." },
   { id: 6, name: "Muse Signet Ring", kind: "Rings", price: 38500, metal: "18K Yellow Gold", stone: "Onyx", piece: "signet", tone: "Yellow", room: "ember",
     about: "A broad oval of polished onyx set into a heavy yellow gold band." },
-  // Photographed pieces: no 3D model, so they open as pictures. Materials and prices are placeholders.
-  { id: 11, name: "Azure Halo Ring", kind: "Rings", price: 84500, metal: "Rose Gold", stone: "Blue stone and diamond", piece: "halo", room: "rose", still: true,
-    about: "An oval blue stone held in a ring of small diamonds, on a plain rose gold band." },
-  { id: 12, name: "Fleur Ring Set", kind: "Rings", price: 112000, metal: "Rose Gold", stone: "Diamond", piece: "blossom", room: "rose", still: true,
-    about: "A diamond framed like an open flower, with a faceted rose gold band to wear beside it." },
-  { id: 13, name: "Rivière Bangle", kind: "Bracelets", price: 56400, metal: "Yellow Gold", stone: "Diamond", piece: "bangle", room: "gold", still: true,
-    about: "A slim gold bangle with a single row of small stones around its edge." },
-  { id: 14, name: "Trois Layered Necklace", kind: "Necklaces", price: 38900, metal: "Yellow Gold", stone: "No stone", piece: "trio", room: "gold", still: true,
-    about: "Three fine chains worn as one, with a slender bar and a small hammered disc." },
-  { id: 15, name: "Marbre Studs", kind: "Earrings", price: 12800, metal: "Sterling Silver", stone: "White marbled stone", piece: "studs", room: "pearl", still: true,
-    about: "Round studs of white stone with natural grey veins, in polished silver rims." },
-  { id: 16, name: "Flèche Open Bangle", kind: "Bracelets", price: 24600, metal: "Yellow Gold", stone: "No stone", piece: "arrow", room: "gold", still: true,
-    about: "One fine gold wire that wraps the wrist, tail and tip of an arrow meeting at the front." },
 ];
 // Placeholder prices for the solitaire; the layered ring moves by the same steps. `r` is the girdle radius, drawn about 12% larger than life.
 export const carats = {
@@ -34,6 +21,38 @@ export const carats = {
   "1.5 ct": { r: 0.375, price: 165000 },
   "2 ct": { r: 0.414, price: 239000 },
 };
+/* What the shop sells: `piece` is the photograph in public/products/photo.
+   Prices are placeholders; metals and stones follow the names and pictures. */
+export const collection = [
+  { id: "c1", name: "Soleil Solitaire Diamond Ring", kind: "Rings", price: 165000, metal: "White Gold", stone: "Diamond", piece: "soleil-solitaire", room: "gold", still: true,
+    about: "One round diamond in four claws, on a slim white gold band lined with small diamonds." },
+  { id: "c2", name: "Étoile Rose Gold Diamond Drop Earrings", kind: "Earrings", price: 62900, metal: "Rose Gold", stone: "Diamond", piece: "etoile-rose", room: "gold", still: true,
+    about: "A six-petal diamond star at the ear, with a pear-cut diamond in a bright halo hanging beneath it." },
+  { id: "c3", name: "Rose Gold Pear Diamond Pendant", kind: "Necklaces", price: 71900, metal: "Rose Gold", stone: "Diamond", piece: "pear-pendant", room: "gold", still: true,
+    about: "A pear-cut diamond in a halo, hung from a twist of small diamonds on a fine rose gold chain." },
+  { id: "c4", name: "Sapphire Double-Halo Diamond Ring", kind: "Rings", price: 84500, metal: "White Gold", stone: "Sapphire and diamond", piece: "sapphire-halo", room: "gold", still: true,
+    about: "A deep blue cushion-cut sapphire inside two rings of diamonds, on a diamond-lined band." },
+  { id: "c5", name: "Rose Gold Floral Diamond Tennis Bracelet", kind: "Bracelets", price: 98600, metal: "Rose Gold", stone: "Diamond", piece: "floral-tennis", room: "gold", still: true,
+    about: "Small diamond flowers linked by round brilliants, all the way around the wrist." },
+  { id: "c6", name: "Rose Gold Diamond Layered Ring", kind: "Rings", price: 185000, metal: "Rose Gold", stone: "Diamond", piece: "layered-ring", room: "gold", still: true,
+    about: "Open rose gold bands that sweep across the finger, two lined with diamonds and one holding three." },
+  { id: "c7", name: "Astra Sculpted Gold Diamond Cuff", kind: "Bracelets", price: 45800, metal: "Yellow Gold", stone: "Diamond", piece: "astra-cuff", room: "gold", still: true,
+    about: "An open gold cuff whose two strands cross at the front, one of them set with diamonds." },
+  { id: "c8", name: "Rose Gold Triple-Layer Diamond Necklace", kind: "Necklaces", price: 38900, metal: "Rose Gold", stone: "Diamond", piece: "triple-necklace", room: "gold", still: true, tall: true,
+    about: "Three fine chains worn as one: a single diamond, a diamond flower and a pear-shaped drop." },
+  { id: "c9", name: "Rose Gold Diamond Blossom Ring Set", kind: "Rings", price: 112000, metal: "Rose Gold", stone: "Diamond", piece: "blossom-set", room: "gold", still: true,
+    about: "A diamond flower in full bloom, with a leafy diamond band to wear beside it." },
+  { id: "c10", name: "Rose Gold Diamond Rivière Bangle", kind: "Bracelets", price: 56400, metal: "Rose Gold", stone: "Diamond", piece: "riviere-bangle", room: "gold", still: true,
+    about: "A polished rose gold bangle with one unbroken row of round diamonds across the front." },
+  { id: "c11", name: "Rose Gold Diamond Flower Studs", kind: "Earrings", price: 12800, metal: "Rose Gold", stone: "Diamond", piece: "flower-studs", room: "gold", still: true,
+    about: "Five-petal flowers of diamond, each petal outlined in smaller stones." },
+  { id: "c12", name: "Diamond Pavé Gold Signet Ring", kind: "Rings", price: 38500, metal: "Yellow Gold", stone: "Diamond", piece: "pave-signet", room: "gold", still: true,
+    about: "A classic signet in polished yellow gold, its square face covered in diamonds." },
+  { id: "c13", name: "Étoile Diamond Drop Earrings", kind: "Earrings", price: 62900, metal: "White Gold", stone: "Diamond", piece: "etoile-white", room: "gold", still: true,
+    about: "The Étoile star and pear-shaped drop in cool white gold." },
+  { id: "c14", name: "Rose Gold Diamond Arrow Cuff Bracelet", kind: "Bracelets", price: 24600, metal: "Rose Gold", stone: "Diamond", piece: "arrow-cuff", room: "gold", still: true,
+    about: "An open cuff where an arrow’s tip and feathers meet at the front, both set with diamonds." },
+];
 export const byPiece = (piece) => products.find((p) => p.piece === piece);
 export const kinds = ["All", "Rings", "Necklaces", "Earrings", "Bracelets"];
 export const formatPrice = (n) => "₹" + n.toLocaleString("en-IN");
