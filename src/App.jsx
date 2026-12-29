@@ -211,7 +211,7 @@ export default function App() {
   const [kind, setKind] = useState("All"), [search, setSearch] = useState(""), [sort, setSort] = useState("featured");
   const [bag, setBag] = useState(readBag), [wishes, setWishes] = useState([]);
   const [bagOpen, setBagOpen] = useState(false), [menuOpen, setMenuOpen] = useState(false), [viewing, setViewing] = useState(null);
-  const [email, setEmail] = useState(""), [signup, setSignup] = useState("idle"), [toast, setToast] = useState("");
+  const [signup, setSignup] = useState("idle"), [toast, setToast] = useState("");
   const root = useRef(), toastTimer = useRef();
   const count = bag.reduce((s, x) => s + x.qty, 0), total = bag.reduce((s, x) => s + x.price * x.qty, 0);
   const set = (key) => (value) => setConfig((c) => ({ ...c, [key]: value }));
@@ -301,17 +301,16 @@ export default function App() {
   const subscribe = async (e) => {
     e.preventDefault();
     if (signup === "sending") return;
-    const website = e.currentTarget.elements.website.value;
+    const fields = Object.fromEntries(new FormData(e.currentTarget));
     setSignup("sending");
     try {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, website, page: window.location.origin + window.location.pathname }),
+        body: JSON.stringify({ ...fields, page: window.location.origin + window.location.pathname }),
       });
       if (!res.ok || !(await res.json()).ok) throw new Error();
       setSignup("done");
-      setEmail("");
     } catch { setSignup("error"); }
   };
 
@@ -432,9 +431,11 @@ export default function App() {
             <form onSubmit={subscribe}>
               {signup === "done" ? <p role="status">Thank you. You are on the list.</p> : (
                 <>
-                  <label htmlFor="email">Hear about new pieces first</label>
+                  <p>Hear about new pieces first</p>
+                  <div className="email-row"><input name="name" required maxLength={80} pattern=".*\S.*" title="Enter your name" autoComplete="name" aria-label="Name" placeholder="Name" /></div>
+                  <div className="email-row"><input name="phone" type="tel" required maxLength={20} pattern="\+?(?:[\s\(\)\-]*\d){7,15}\s*" title="Enter a valid mobile number, such as +91 98765 43210" autoComplete="tel" aria-label="Mobile number" placeholder="Mobile number" /></div>
                   <div className="email-row">
-                    <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" />
+                    <input name="email" type="email" required maxLength={254} autoComplete="email" aria-label="Email address" placeholder="Email address" />
                     <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
                     <button className="icon" aria-label="Subscribe" disabled={signup === "sending"}><ArrowRight size={22} strokeWidth={1.5} /></button>
                   </div>

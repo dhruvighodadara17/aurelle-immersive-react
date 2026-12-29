@@ -31,6 +31,11 @@ export async function POST(request) {
   const email = typeof data.email === "string" ? data.email.trim() : "";
   if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) return reply(400, { error: "Invalid email" });
 
+  const text = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").trim() : "");
+  const name = text(data.name), phone = text(data.phone);
+  if (!name || name.length > 80) return reply(400, { error: "Invalid name" });
+  if (phone.length > 20 || !/^\+?(?:[\s()-]*\d){7,15}$/.test(phone)) return reply(400, { error: "Invalid mobile number" });
+
   const ip = (request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
   if (limited(ip)) return reply(429, { error: "Too many requests" });
 
@@ -45,7 +50,9 @@ export async function POST(request) {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
+        name,
         email,
+        phone,
         service: "Pendyora updates",
         message: "Signed up on the Pendyora website to hear about new pieces first.",
         page: typeof data.page === "string" && /^https?:\/\//.test(data.page) ? data.page.slice(0, 500) : "",
